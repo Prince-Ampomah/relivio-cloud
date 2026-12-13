@@ -22,6 +22,10 @@ provider "aws" {
 }
 
 locals {
+
+  # Find IDs with: gh api users/<owner> --jq .id
+  # and: gh api repos/<owner>/<repo> --jq .id
+  # GitHub's OIDC subject now includes these immutable IDs.
   github_owner    = "Prince-Ampomah"
   github_owner_id = "50223607"
   github_repo     = "relivio-cloud"
