@@ -22,9 +22,11 @@ provider "aws" {
 }
 
 locals {
-  github_owner = "Prince-Ampomah"
-  github_repo  = "relivio-cloud"
-  state_bucket = "relivio-tfstate-242520000012"
+  github_owner    = "Prince-Ampomah"
+  github_owner_id = "50223607"
+  github_repo     = "relivio-cloud"
+  github_repo_id  = "1476256879"
+  state_bucket    = "relivio-tfstate-242520000012"
 }
 
 # 1. Tell AWS to trust ID badges printed by GitHub
@@ -54,7 +56,7 @@ data "aws_iam_policy_document" "github_trust" {
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${local.github_owner}/${local.github_repo}:*"]
+      values   = ["repo:${local.github_owner}@${local.github_owner_id}/${local.github_repo}@${local.github_repo_id}:*"]
     }
   }
 }
