@@ -1,0 +1,45 @@
+name: Terraform Plan
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  id-token: write   # allows the courier to request a fresh ID badge from GitHub
+  contents: read    # allows the courier to read the repo's code
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: foundation
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Show badge, get temporary keycard
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::242520000012:role/github-actions-terraform-plan
+          aws-region: us-east-2
+
+      - name: Confirm identity
+        run: aws sts get-caller-identity
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Check formatting
+        run: terraform fmt -check
+
+      - name: Init
+        run: terraform init
+
+      - name: Validate
+        run: terraform validate
+
+      - name: Plan
+        run: terraform plan -input=false
