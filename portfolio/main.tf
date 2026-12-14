@@ -128,3 +128,77 @@ output "site_bucket" {
 output "distribution_id" {
   value = aws_cloudfront_distribution.site.id
 }
+
+# ---------- The delivery driver's keycard (deploy role) ----------
+
+locals {
+  github_owner    = "Prince-Ampomah"
+  github_owner_id = "50223607"
+  github_repo     = "relivio-cloud"
+  github_repo_id  = "1476256879"
+}
+
+# Look up the GitHub identity provider created in foundation/
+data "aws_iam_openid_connect_provider" "github" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+# Front desk rulebook: only couriers sent from the main branch of this repo
+data "aws_iam_policy_document" "deploy_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [data.aws_iam_openid_connect_provider.github.arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = ["repo:${local.github_owner}@${local.github_owner_id}/${local.github_repo}@${local.github_repo_id}:ref:refs/heads/main"]
+    }
+  }
+}
+
+resource "aws_iam_role" "site_deploy" {
+  name               = "github-actions-site-deploy"
+  assume_role_policy = data.aws_iam_policy_document.deploy_trust.json
+}
+
+# Which doors the keycard opens: one bucket, one distribution
+data "aws_iam_policy_document" "site_deploy" {
+  statement {
+    sid       = "ListSiteBucket"
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.site.arn]
+  }
+
+  statement {
+    sid       = "WriteSiteFiles"
+    actions   = ["s3:PutObject", "s3:DeleteObject"]
+    resources = ["${aws_s3_bucket.site.arn}/*"]
+  }
+
+  statement {
+    sid       = "InvalidateCache"
+    actions   = ["cloudfront:CreateInvalidation"]
+    resources = [aws_cloudfront_distribution.site.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "site_deploy" {
+  name   = "site-deploy"
+  role   = aws_iam_role.site_deploy.id
+  policy = data.aws_iam_policy_document.site_deploy.json
+}
+
+output "site_deploy_role_arn" {
+  value = aws_iam_role.site_deploy.arn
+}
